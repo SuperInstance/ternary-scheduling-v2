@@ -73,7 +73,8 @@ impl Job {
     }
 
     pub fn is_overdue(&self, current_time: u64) -> bool {
-        self.deadline.map_or(false, |d| current_time > d && !self.is_complete())
+        self.deadline
+            .map_or(false, |d| current_time > d && !self.is_complete())
     }
 
     pub fn wait_time(&self, current_time: u64) -> u64 {
@@ -116,7 +117,9 @@ impl ResourcePool {
     }
 
     pub fn utilization(&self) -> f64 {
-        if self.capacity == 0 { return 0.0; }
+        if self.capacity == 0 {
+            return 0.0;
+        }
         self.allocated as f64 / self.capacity as f64
     }
 }
@@ -196,7 +199,8 @@ impl PriorityInversionDetector {
                             if running_job.priority == Priority::Normal
                                 || running_job.priority == Priority::Reject
                             {
-                                if let Some(alloc) = running_job.resource_requirements.get(resource) {
+                                if let Some(alloc) = running_job.resource_requirements.get(resource)
+                                {
                                     if *alloc > 0 {
                                         inversions.push((queued_job.id, running_job.id));
                                     }
@@ -282,7 +286,8 @@ impl JobScheduler {
     }
 
     pub fn add_pool(&mut self, name: &str, capacity: u32) {
-        self.pools.insert(name.to_string(), ResourcePool::new(name, capacity));
+        self.pools
+            .insert(name.to_string(), ResourcePool::new(name, capacity));
     }
 
     pub fn submit(&mut self, priority: Priority) -> JobId {
@@ -310,7 +315,7 @@ impl JobScheduler {
     /// Try to schedule the next job. Returns the job if resources are available.
     pub fn schedule_next(&mut self) -> Option<Job> {
         let job = self.queue.dequeue()?;
-        
+
         // Check resource availability
         for (resource, amount) in &job.resource_requirements {
             if let Some(pool) = self.pools.get_mut(resource) {
@@ -368,12 +373,18 @@ pub struct WorkerState {
 
 impl WorkerState {
     pub fn new(id: u64, capacity: usize) -> Self {
-        Self { id, job_count: 0, capacity }
+        Self {
+            id,
+            job_count: 0,
+            capacity,
+        }
     }
 
     /// Ternary load rating.
     pub fn load_rating(&self) -> Priority {
-        let utilization = if self.capacity == 0 { 1.0 } else {
+        let utilization = if self.capacity == 0 {
+            1.0
+        } else {
             self.job_count as f64 / self.capacity as f64
         };
         if utilization > 0.8 {
@@ -400,7 +411,9 @@ impl WorkerState {
 
 impl LoadBalancer {
     pub fn new() -> Self {
-        Self { workers: HashMap::new() }
+        Self {
+            workers: HashMap::new(),
+        }
     }
 
     pub fn add_worker(&mut self, worker: WorkerState) {
@@ -414,7 +427,9 @@ impl LoadBalancer {
         // First try underloaded
         let mut best_balanced: Option<&WorkerState> = None;
         for worker in self.workers.values() {
-            if !worker.is_available() { continue; }
+            if !worker.is_available() {
+                continue;
+            }
             match worker.load_rating() {
                 Priority::Priority => return Some(worker.id), // underloaded
                 Priority::Normal => {
@@ -601,7 +616,7 @@ mod tests {
         let running = vec![Job::new(1, Priority::Normal, 0).require_resource("cpu", 4)];
         let queued = vec![Job::new(2, Priority::Priority, 0).require_resource("cpu", 4)];
         let pools = vec![ResourcePool::new("cpu", 4)]; // fully allocated
-        // We need to simulate that the pool is fully allocated
+                                                       // We need to simulate that the pool is fully allocated
         let mut pools = pools;
         pools[0].try_allocate(4); // all taken
         let inversions = detector.detect(&running, &queued, &pools);
