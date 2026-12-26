@@ -16,7 +16,7 @@ Most schedulers use numeric priorities (0-255, or nice values). That's overkill 
 
 **Priority inversion** — A scheduling failure where a high-priority job is blocked waiting for resources held by a lower-priority job. Classic real-time systems problem.
 
-**Fair queue** — Round-robin within each priority level. Priority jobs are dequeued first; normal jobs are FIFO within their level.
+**Fair queue** — First in, first out within each priority level. Priority jobs are dequeued first.
 
 **Load balancing** — Distributing jobs across multiple worker nodes. Workers are classified as overloaded, balanced, or underloaded based on utilization thresholds.
 
@@ -25,7 +25,7 @@ Most schedulers use numeric priorities (0-255, or nice values). That's overkill 
 ```toml
 # Cargo.toml
 [dependencies]
-ternary-scheduling-v2 = "0.1"
+ternary-scheduling-v2 = "0.2"
 ```
 
 ```rust
@@ -63,11 +63,11 @@ if let Some(job) = scheduler.schedule_next() {
 
 ## How It Works
 
-**JobScheduler** maintains a `FairQueue` for pending jobs and a set of named `ResourcePool`s. On `submit`, jobs with `Reject` priority are immediately rejected and logged. `Normal` and `Priority` jobs are enqueued. On `schedule_next`, the highest-priority job is dequeued; if its resource requirements can be satisfied, resources are allocated and the job is returned. If not, the job goes back to the front of the queue.
+**JobScheduler** maintains a `FairQueue` for pending jobs and a set of named `ResourcePool`s. On `submit`, jobs with `Reject` priority are immediately rejected and logged. `Normal` and `Priority` jobs are enqueued. On `schedule_next`, the highest-priority job is dequeued; if all its resource requirements can be satisfied, they are allocated and the job is returned. If not, nothing is allocated and the job goes back to the front of the queue, so jobs behind it wait too. A job that names an unknown pool, or asks for more than a pool holds, can never run: it is moved to `rejected`. Add pools before scheduling.
 
 **FairQueue** is two `VecDeque`s: one for priority jobs, one for normal. Dequeue always pops from the priority queue first. This means starvation is possible for normal jobs under sustained priority load (see Limitations).
 
-**LoadBalancer** rates each worker's utilization against two thresholds: above 80% = overloaded (skip), 50-80% = balanced (accept as fallback), below 50% = underloaded (preferred). The `select_worker` method picks the least-loaded underloaded worker, then falls back to the least-loaded balanced worker.
+**LoadBalancer** rates each worker's utilization against two thresholds: above 80% = overloaded (skip), above 50% and up to 80% = balanced (accept as fallback), 50% or below = underloaded (preferred). The `select_worker` method picks the worker with the lowest utilization that is not full or overloaded; ties go to the lowest id.
 
 **PriorityInversionDetector** does a pairwise comparison: for each queued priority job, it checks if any running normal/low-priority job holds resources that the priority job needs but can't get due to pool exhaustion.
 

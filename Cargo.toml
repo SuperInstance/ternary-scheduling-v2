@@ -1,7 +1,8 @@
 [package]
 repository = "https://github.com/SuperInstance/ternary-scheduling-v2"
 name = "ternary-scheduling-v2"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Advanced scheduling with ternary priorities"
+exclude = [".github/"]
